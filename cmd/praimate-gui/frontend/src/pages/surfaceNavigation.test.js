@@ -6,6 +6,7 @@ import { api as apiBridge } from '../lib/api.js'
 const app = await readFile(new URL('../App.svelte', import.meta.url), 'utf8')
 const agents = await readFile(new URL('./Agents.svelte', import.meta.url), 'utf8')
 const chats = await readFile(new URL('./Chats.svelte', import.meta.url), 'utf8')
+const sessions = await readFile(new URL('../lib/SessionPanel.svelte', import.meta.url), 'utf8')
 const clis = await readFile(new URL('./CLIs.svelte', import.meta.url), 'utf8')
 const skills = await readFile(new URL('./Skills.svelte', import.meta.url), 'utf8')
 const studio = await readFile(new URL('./Studio.svelte', import.meta.url), 'utf8')
@@ -15,6 +16,12 @@ const code = await readFile(new URL('./Code.svelte', import.meta.url), 'utf8')
 const detached = await readFile(new URL('./DetachedSession.svelte', import.meta.url), 'utf8')
 const workflowRunner = await readFile(new URL('../lib/WorkflowRunner.svelte', import.meta.url), 'utf8')
 const settings = await readFile(new URL('./Settings.svelte', import.meta.url), 'utf8')
+
+test('Sessions opens the requested chat even when Chats is already visible', () => {
+  assert.match(sessions, /on:click=\{\(\) => jump\(c\)\}/)
+  assert.match(sessions, /openChatId\.set\(c\.ID\)\s+activePage\.set\('chats'\)\s+pageRevision\.update\(\(n\) => n \+ 1\)/)
+  assert.match(app, /\{#key `\$\{\$activePage\}:\$\{\$pageRevision\}`\}/)
+})
 
 test('Studio owns studio-session navigation and Chats excludes its rows', () => {
   assert.match(app, /id: 'studio', label: 'Studio'/)
