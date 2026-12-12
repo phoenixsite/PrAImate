@@ -1056,3 +1056,14 @@ test('worker Markdown preserves fenced code literally and never loads raw HTML',
   assert.match(html, /<pre><code>&lt;img src=x&gt; \*\*literal\*\*/);
   assert.doesNotMatch(html, /<img|<strong>/);
 });
+
+test('Studio Markdown renders safe workspace links alongside web links', () => {
+  const h = webviewHarness();
+  const markdown = '[file](<src/my file.go:4:2>) [folder](docs/) [web](https://example.test/) [unsafe](command:run) `[literal](src/main.go)`';
+  const html = h.eval('markdown('+JSON.stringify(markdown)+')');
+  assert.match(html,/data-workspace-target="src\/my file\.go:4:2"/);
+  assert.match(html,/data-workspace-target="docs\/"/);
+  assert.match(html,/href="https:\/\/example\.test\//);
+  assert.doesNotMatch(html,/command:/);
+  assert.match(html,/<code>\[literal\]\(src\/main\.go\)<\/code>/);
+});

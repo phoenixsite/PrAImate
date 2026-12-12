@@ -972,7 +972,7 @@
           {#if m.Role === 'user'}
             {cleanMsg(m.Content)}
           {:else}
-            <div class="markdown">{@html renderMarkdown(cleanMsg(m.Content))}</div>
+            <div class="markdown" data-workspace-kind="chat" data-workspace-id={selected.ID}>{@html renderMarkdown(cleanMsg(m.Content), true)}</div>
           {/if}
           {#if m.Meta?.attachments}
             <div class="att-row">
@@ -997,7 +997,7 @@
         <div class="who">assistant</div>
         <ChatActivity events={stream?.activity || []} collapsible={false} hidden={$hideChatActivity} />
         {#if stream?.text}
-          <div class="markdown">{@html renderMarkdown(stream.text)}</div><span class="cursor">▍</span>
+          <div class="markdown" data-workspace-kind="chat" data-workspace-id={selected.ID}>{@html renderMarkdown(stream.text, true)}</div><span class="cursor">▍</span>
         {:else}
           <span class="typing">…thinking</span>
         {/if}

@@ -13,6 +13,7 @@ import (
 	"github.com/sPROFFEs/PrAImate/internal/installer"
 	"github.com/sPROFFEs/PrAImate/internal/orchestrator"
 	"github.com/sPROFFEs/PrAImate/internal/version"
+	"github.com/sPROFFEs/PrAImate/internal/workspacelink"
 	"io"
 	"net"
 	"os"
@@ -578,6 +579,29 @@ func (s *Server) execute(ctx context.Context, method string, body []byte) (any, 
 		return s.workers.StartWithApproval(p.Task, workspace, s.workerApprovalProvider)
 	case "workers.list":
 		return s.workers.List()
+	case "workspace.resolveLink":
+		var link workspacelink.Request
+		if err := json.Unmarshal(body, &link); err != nil {
+			return nil, err
+		}
+		var root string
+		switch link.Kind {
+		case "chat":
+			chat, err := s.ownedChat(ctx, link.ID)
+			if err != nil {
+				return nil, err
+			}
+			root = chat.WorkspacePath
+		case "workers":
+			run, err := s.workers.Snapshot(link.ID)
+			if err != nil {
+				return nil, err
+			}
+			root = workspacelink.WorkerRoot(run, link)
+		default:
+			return nil, errors.New("unknown workspace link context")
+		}
+		return workspacelink.Resolve(root, link.Target)
 	case "workers.get":
 		var p struct{ ID string }
 		if err := json.Unmarshal(body, &p); err != nil {

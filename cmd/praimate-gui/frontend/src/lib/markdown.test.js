@@ -56,3 +56,21 @@ test('all assistant conversation surfaces use the shared renderer', async () => 
   }
   assert.doesNotMatch(sources[3], /import \{ marked \} from 'marked'/)
 })
+
+test('workspace links retain relative paths and positions without enabling arbitrary schemes', () => {
+  const html = renderMarkdown([
+    '[file](src/main.go:12:3)',
+    '[space](<docs/my file.md>)',
+    '[folder](.)',
+    '[web](https://example.test/)',
+    '[anchor](#section)',
+    '[bad](javascript:alert%281%29)',
+  ].join('\n'), true)
+  assert.match(html, /data-workspace-target="src\/main\.go:12:3"/)
+  assert.match(html, /data-workspace-target="docs\/my(?: |%20)file\.md"/)
+  assert.match(html, /data-workspace-target="\."/)
+  assert.match(html, /href="https:\/\/example\.test\//)
+  assert.match(html, /href="#section"/)
+  assert.doesNotMatch(html, /javascript:/)
+  assert.doesNotMatch(renderMarkdown('[file](src/main.go)'), /data-workspace-target/)
+})

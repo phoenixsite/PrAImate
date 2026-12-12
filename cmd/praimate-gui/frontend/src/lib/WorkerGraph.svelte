@@ -99,7 +99,7 @@
           {/if}
           {#if task.worktree}<p class="path">{task.worktree.path}<br />{task.worktree.branch}</p>{/if}
           {#if task.error}<p class="error" role="alert">{task.error}</p>{/if}
-          {#if task.output}<details><summary>Worker result</summary><div class="md-result"><div class="markdown">{@html renderMarkdown(task.output)}</div></div></details>{/if}
+          {#if task.output}<details><summary>Worker result</summary><div class="md-result"><div class="markdown" data-workspace-kind="workers" data-workspace-id={snapshot.id} data-workspace-task={task.id}>{@html renderMarkdown(task.output, true)}</div></div></details>{/if}
           {#if task.result}
             <p class="hint">{task.result.baseCommit.slice(0, 10)} → {task.result.resultCommit.slice(0, 10)}</p>
             <p class="path">{task.result.changedFiles?.join(', ') || 'No file changes'}</p>

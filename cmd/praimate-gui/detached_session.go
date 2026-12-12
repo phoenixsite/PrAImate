@@ -29,6 +29,7 @@ import (
 	wailsruntime "github.com/wailsapp/wails/v2/pkg/runtime"
 
 	"github.com/sPROFFEs/PrAImate/internal/core"
+	"github.com/sPROFFEs/PrAImate/internal/workspacelink"
 )
 
 const (
@@ -738,6 +739,16 @@ func (d *detachedCoordinator) call(w *detachedWindow, req detachedRPCRequest) (a
 		return d.callWorker(w, req)
 	}
 	switch req.Method {
+	case "workspace.open-link":
+		if w.kind != "chat" && w.kind != "workers" {
+			return nil, errors.New("operation is outside this window's scope")
+		}
+		var link workspacelink.Request
+		if err := decodeRPCBody(req.Body, &link); err != nil {
+			return nil, err
+		}
+		link.Kind, link.ID = w.kind, w.sessionID
+		return nil, d.app.OpenWorkspaceLink(link)
 	case "window.ready":
 		w.readyOnce.Do(func() { close(w.ready) })
 		d.startDocumentWatcher(w)

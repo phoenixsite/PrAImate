@@ -21,6 +21,8 @@ func openPathInFileManager(dir string) error {
 	switch runtime.GOOS {
 	case "windows":
 		cmd = exec.Command("explorer", dir)
+	case "darwin":
+		cmd = exec.Command("open", dir)
 	default:
 		cmd = exec.Command("xdg-open", dir)
 	}

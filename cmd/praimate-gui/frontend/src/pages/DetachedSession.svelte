@@ -318,7 +318,7 @@
           <div class="who">{message.Role}{message.Meta?.interrupted ? ' · interrupted' : ''}</div>
           {#if message.Role === 'assistant'}
             <ChatActivity events={message.Meta?.activity || []} hidden={$hideChatActivity} />
-            <div class="markdown">{@html renderMarkdown(cleanMsg(message.Content))}</div>
+            <div class="markdown" data-workspace-kind="chat" data-workspace-id={mode.sessionId}>{@html renderMarkdown(cleanMsg(message.Content), true)}</div>
           {:else if message.Role === 'command'}
             <pre class="command-output">{message.Content}</pre>
           {:else}
@@ -330,7 +330,7 @@
         <div class="msg assistant">
           <div class="who">assistant</div>
           <ChatActivity events={stream?.activity || []} collapsible={false} hidden={$hideChatActivity} />
-          {#if stream?.text}<div class="markdown">{@html renderMarkdown(stream.text)}</div>{:else}<span class="typing">…thinking</span>{/if}
+          {#if stream?.text}<div class="markdown" data-workspace-kind="chat" data-workspace-id={mode.sessionId}>{@html renderMarkdown(stream.text, true)}</div>{:else}<span class="typing">…thinking</span>{/if}
         </div>
       {/if}
       {#each approvals as approval (approval.id)}

@@ -345,7 +345,7 @@ function renderWorkerBoard() {
     const events=current?workerMergedEvents():[];
     if(!events.length)log.appendChild(element('p',workerHistoryBusy?'Loading saved activity…':'No activity yet.','hint'));
     for(const ev of events){const item=element('article','','worker-event');item.appendChild(element('small',(ev.cli || current?.cli || 'Local')+' / '+(ev.model || current?.model || 'Default')+' · '+(ev.kind==='retry_scheduled'?'Automatic retry scheduled':(ev.kind || 'activity').replaceAll('_',' '))+(ev.target?' → '+ev.target:'')+' · '+new Date(ev.timestamp).toLocaleTimeString()));item.appendChild(element('pre',ev.text || ''));log.appendChild(item);}consolePanel.appendChild(log);
-  } else if(workerConsoleTab==='result') {consolePanel.appendChild(markdownBlock(workerMergedEvents().filter(e=>e.kind==='result').at(-1)?.text || (current?.id===card.attempt?.id?card.task?.output:'') || current?.output || (!current?card.task?.output:'') || 'No result reported for this attempt.'));if(current?.error)consolePanel.appendChild(element('p',current.error,'error'));}
+  } else if(workerConsoleTab==='result') {consolePanel.appendChild(markdownBlock(workerMergedEvents().filter(e=>e.kind==='result').at(-1)?.text || (current?.id===card.attempt?.id?card.task?.output:'') || current?.output || (!current?card.task?.output:'') || 'No result reported for this attempt.',card.task?.id,current?.workspace ? current.id : undefined));if(current?.error)consolePanel.appendChild(element('p',current.error,'error'));}
   else if(workerConsoleTab==='changes') {
     if(card.task?.worktree || card.task?.result){if(!card.task.result)loadWorkerPreview(card);consolePanel.appendChild(button('Refresh changes',()=>{loadWorkerPreview(card,true);renderWorkerBoard();},workerPreviewBusy));if(card.task.result?.resultCommit)consolePanel.appendChild(compareButton(card.task.id));const preview=workerPreviewKey===workerSelected+':'+card.task.id?workerPreview:null;if(preview?.conflicts?.length)consolePanel.appendChild(element('p','Conflicted files: '+preview.conflicts.join(', ')+'. Resolve with the worker, or edit and stage the files before continuing.','error'));consolePanel.appendChild(element('pre',preview?.status || card.task.result?.changedFiles?.join('\n') || ''));consolePanel.appendChild(element('pre',preview?.diff || card.task.result?.diff || (workerPreviewBusy?'Loading changes…':'No tracked file changes.')));consolePanel.appendChild(element('p','Current task worktree · '+(card.task.worktree?.path || 'Saved result'),'hint'));if(preview?.truncated)consolePanel.appendChild(element('p','Diff preview truncated. Inspect the worktree for full changes.','hint'));}
     else consolePanel.appendChild(element('p','This assignment has no task worktree.','hint'));
@@ -366,14 +366,17 @@ function graphSelect(label,entries,value,change) {
   for(const [id,text,disabled] of entries) {const option=element('option',text);option.value=id;option.disabled=!!disabled;select.appendChild(option);}
   select.value=value || '';select.addEventListener('change',()=>change(select.value));field.appendChild(select);return field;
 }
-function markdownBlock(text) {
+function markdownBlock(text, task, attempt) {
   const e=document.createElement('div');e.className='markdown';
+  if(workerSnapshot) e.dataset.workerLinkRun = workerSnapshot.id;
+  if(task) e.dataset.workerLinkTask = task;
+  if(attempt) e.dataset.workerLinkAttempt = attempt;
   const source=String(text || ''),fences=/```[^\n]*\n([\s\S]*?)```/g;let index=0,match,html='';
   while((match=fences.exec(source))!==null){html+=markdown(source.slice(index,match.index))+'<pre><code>'+escapeHtml(match[1])+'</code></pre>';index=fences.lastIndex;}
   e.innerHTML=html+markdown(source.slice(index));return e;
 }
-function graphDetails(label,text,key,rich = false) {
-  const details=document.createElement('details');details.open=graphDetailsOpen.has(key);details.appendChild(element('summary',label));details.appendChild(rich ? markdownBlock(text) : element('pre',text));
+function graphDetails(label,text,key,task) {
+  const details=document.createElement('details');details.open=graphDetailsOpen.has(key);details.appendChild(element('summary',label));details.appendChild(task ? markdownBlock(text,task) : element('pre',text));
   details.addEventListener('toggle',()=>{if(details.open)graphDetailsOpen.add(key);else graphDetailsOpen.delete(key);});return details;
 }
 function graphOpen(type,taskID) {post(type,{id:workerSelected,taskID});}
@@ -427,7 +430,7 @@ function renderWorkerGraph(root) {
       } else card.appendChild(element('p',(task.worker.profile || 'middle')+' · '+workerTaskRoute(task)+' · '+(task.worker.provider || 'Provider configured by backend'),'hint'));
       if(task.worktree)card.appendChild(element('pre',task.worktree.path+'\n'+task.worktree.branch));
       if(task.error)card.appendChild(element('p',task.error,'error'));
-      if(task.output)card.appendChild(graphDetails('Worker result',task.output,workerSelected+task.id+'result',true));
+      if(task.output)card.appendChild(graphDetails('Worker result',task.output,workerSelected+task.id+'result',task.id));
       if(task.result) {
         card.appendChild(element('p',task.result.baseCommit.slice(0,10)+' → '+task.result.resultCommit.slice(0,10),'hint'));card.appendChild(element('pre',(task.result.changedFiles || []).join(', ') || 'No file changes'));
         card.appendChild(graphDetails('Git diff'+(task.result.diffTruncated?' (preview)':''),task.result.diff || 'No changes',workerSelected+task.id+'diff'));
@@ -571,7 +574,25 @@ function updateStatus(next,context) {
 }
 function escapeHtml(value) { return String(value || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
 function markdown(text) {
-  const inline = value => escapeHtml(value).replace(/`([^`]+)`/g,'<code>$1</code>').replace(/\*\*([^*]+)\*\*/g,'<strong>$1</strong>').replace(/__([^_]+)__/g,'<strong>$1</strong>').replace(/\*([^*]+)\*/g,'<em>$1</em>').replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g,'<a href="$2">$1</a>');
+  const emphasis = value => escapeHtml(value).replace(/\*\*([^*]+)\*\*/g,'<strong>$1</strong>').replace(/__([^_]+)__/g,'<strong>$1</strong>').replace(/\*([^*]+)\*/g,'<em>$1</em>');
+  const inline = value => {
+    const tokens = /\x60([^\x60]+)\x60|\[([^\]]+)\]\((?:<([^<>]+)>|([^\s)]+))(?:\s+"[^"]*")?\)/g;
+    let html = '', start = 0, token;
+    while ((token = tokens.exec(value)) !== null) {
+      html += emphasis(value.slice(start,token.index));
+      if (token[1]) html += '<code>'+escapeHtml(token[1])+'</code>';
+      else {
+        const label = emphasis(token[2]), target = token[3] || token[4];
+        const withoutPosition = target.replace(/:[1-9]\d*(?::[1-9]\d*)?$/,'');
+        if (/^(https?:\/\/|mailto:|#)/i.test(target)) html += '<a href="'+escapeHtml(target)+'">'+label+'</a>';
+        else if (!/^[\\/]{2}/.test(target) && (/^[a-z]:[\\/]/i.test(target) || !/^[a-z][a-z0-9+.-]*:/i.test(withoutPosition))) {
+          html += '<a href="#" data-workspace-target="'+escapeHtml(target)+'">'+label+'</a>';
+        } else html += label;
+      }
+      start = tokens.lastIndex;
+    }
+    return html + emphasis(value.slice(start));
+  };
   const lines = String(text || '').split('\n'), out = []; let list = '';
   const close = () => {if(list) {out.push('</'+list+'>'); list='';}};
   for(const line of lines) {
@@ -583,6 +604,20 @@ function markdown(text) {
   }
   close(); return out.join('');
 }
+function openWorkspaceLink(event) {
+  const anchor = event.target?.closest?.('a[data-workspace-target]');
+  if (!anchor) return;
+  event.preventDefault();
+  const scope = anchor.closest('[data-worker-link-run]');
+  if (scope) {
+    const {workerLinkRun:id,workerLinkTask:task,workerLinkAttempt:attempt} = scope.dataset;
+    post('openWorkspaceLink',{kind:'workers',id,task,attempt,target:anchor.dataset.workspaceTarget});
+  } else {
+    post('openWorkspaceLink',{kind:'chat',target:anchor.dataset.workspaceTarget});
+  }
+}
+messagesDiv.addEventListener('click',openWorkspaceLink);
+$('workers-page').addEventListener('click',openWorkspaceLink);
 function syncActivityButton() {const b=$('activity-btn'); b.textContent=hideActivity ? 'Show activity' : 'Hide activity'; b.setAttribute('aria-pressed',String(hideActivity)); b.title=hideActivity ? 'Show tool activity in the conversation' : 'Hide tool activity in the conversation';}
 function renderMessages(messages) {
   const wasWorking = lastMessages.some(m => m.role === 'assistant' && m.inProgress); lastMessages = messages || [];
