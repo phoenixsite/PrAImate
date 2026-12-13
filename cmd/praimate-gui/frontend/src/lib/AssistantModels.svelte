@@ -72,8 +72,8 @@
             <p class="muted">{model.description}</p>
             <p class="muted">{size(model.approximate_bytes)}{#if model.default_context} · {model.default_context} context{/if}</p>
             <div class="actions">
-              <button class="btn" disabled={!!busy || !catalog.distribution_ready} on:click={() => ask('install', model)}>{model.installed ? 'Repair package' : 'Install'}</button>
-              {#if model.installed}<button class="btn" disabled={!!busy} on:click={() => operate('verify', model)}>Verify</button><button class="btn" disabled={!!busy} on:click={() => ask('remove', model)}>Remove</button>{/if}
+              <button class="btn primary" disabled={!!busy || !catalog.distribution_ready} on:click={() => ask('install', model)}>{model.installed ? 'Repair package' : 'Install'}</button>
+              {#if model.installed}<button class="btn" disabled={!!busy} on:click={() => operate('verify', model)}>Verify</button><button class="btn reject" disabled={!!busy} on:click={() => ask('remove', model)}>Remove</button>{/if}
             </div>
           </article>
         {/each}
