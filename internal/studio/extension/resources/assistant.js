@@ -100,8 +100,14 @@
       for(const item of catalogue.items || []) {
         const card=element('div','','card');card.append(element('strong',item.name),element('p',item.description,'hint'));
         const run=async action=>{try{await rpc('assistant.artifacts.'+action,{id:item.artifact_id});await loadPackages(root);}catch(e){fail(e);}};
-        card.appendChild(button(item.installed?'Repair':'Install',()=>run('install'),!catalogue.distribution_ready));
-        if(item.installed)card.append(button('Verify',()=>run('verify')),button('Remove',()=>run('remove')));
+        const install=button(item.installed?'Repair':'Install',()=>run('install'),!catalogue.distribution_ready);
+        install.className='primary';
+        card.appendChild(install);
+        if(item.installed){
+          const remove=button('Remove',()=>run('remove'));
+          remove.className='danger';
+          card.append(button('Verify',()=>run('verify')),remove);
+        }
         root.appendChild(card);
       }
     }catch(e){fail(e);}
