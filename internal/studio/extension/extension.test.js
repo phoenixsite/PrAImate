@@ -780,6 +780,35 @@ test('Application Assistant webview shares config, escapes replies and keeps err
   h.eval("navigate('overview')");assert.equal(h.elements.get('assistant-page').hidden,true);
 });
 
+test('Studio blocks removal of runtimes with installed models', async () => {
+  const h=webviewHarness(true);
+  h.eval("status.connected=true; navigate('assistant')");
+  const reply=async(method,result)=>{
+    const request=h.posted.findLast(message=>message.method===method);
+    assert.ok(request,method);
+    h.send({type:'assistantReply',id:request.requestId,result});
+    await new Promise(resolve=>setImmediate(resolve));
+  };
+  await reply('assistant.available',true);
+  await reply('assistant.config',{voice:{enabled:false}});
+  await reply('assistant.snapshot',{messages:[]});
+  const packages=h.elements.get('assistant-settings').children.find(group=>group.children[0]?.textContent==='Local model packages');
+  packages.children[1].fire('click');
+  const model={name:'Whisper Base',artifact_id:'base',runtime_id:'whisper',installed:true};
+  const runtime={id:'whisper-runtime',name:'whisper.cpp runtime',artifact_id:'whisper',kind:'runtime',installed:true};
+  const catalogue={items:[model,runtime],distribution_ready:true};
+  await reply('assistant.artifacts',catalogue);
+  const card=name=>packages.children.find(node=>node.children[0]?.textContent===name);
+  const remove=name=>card(name).children.find(node=>node.textContent==='Remove');
+  assert.equal(remove(runtime.name).disabled,true);
+  assert.ok(card(runtime.name).children.some(node=>node.textContent==='Remove Whisper Base before removing this runtime.'));
+  assert.equal(remove(model.name).disabled,false);
+  remove(model.name).fire('click');
+  await reply('assistant.artifacts.remove',{});
+  await reply('assistant.artifacts',{...catalogue,items:[{...model,installed:false},runtime]});
+  assert.equal(remove(runtime.name).disabled,false);
+});
+
 test('Application Assistant command has its own section',async()=>{
  const h=extensionHarness('linux');try{await h.commands.get('praimate.openAssistant')();assert.equal(h.provider().requestedPage,'assistant');}finally{h.close();}
 });

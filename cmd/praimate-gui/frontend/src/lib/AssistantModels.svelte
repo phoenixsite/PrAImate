@@ -67,13 +67,20 @@
       <h3>{title}</h3>
       <div class="model-grid">
         {#each catalog.items.filter((model) => model.kind === kind) as model}
+          {@const dependents = model.kind === 'runtime' ? catalog.items.filter((item) => item.installed && item.runtime_id === model.artifact_id) : []}
           <article class="card model">
             <div class="model-heading"><strong>{model.name}</strong>{#if model.installed}<span class="pill ok">Installed</span>{/if}</div>
             <p class="muted">{model.description}</p>
             <p class="muted">{size(model.approximate_bytes)}{#if model.default_context} · {model.default_context} context{/if}</p>
+            {#if model.installed && dependents.length}
+              <p class="muted" id={'runtime-dependents-' + model.id}>Remove {dependents.map((item) => item.name).join(', ')} before removing this runtime.</p>
+            {/if}
             <div class="actions">
               <button class="btn" disabled={!!busy || !catalog.distribution_ready} on:click={() => ask('install', model)}>{model.installed ? 'Repair package' : 'Install'}</button>
-              {#if model.installed}<button class="btn" disabled={!!busy} on:click={() => operate('verify', model)}>Verify</button><button class="btn" disabled={!!busy} on:click={() => ask('remove', model)}>Remove</button>{/if}
+              {#if model.installed}
+                <button class="btn" disabled={!!busy} on:click={() => operate('verify', model)}>Verify</button>
+                <button class="btn" disabled={!!busy || dependents.length > 0} aria-describedby={dependents.length ? 'runtime-dependents-' + model.id : undefined} on:click={() => ask('remove', model)}>Remove</button>
+              {/if}
             </div>
           </article>
         {/each}
