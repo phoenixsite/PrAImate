@@ -2,6 +2,7 @@
 (() => {
   const requests = new Map(), approvals = new Map();
   let config = null, snapshot = {messages:[]}, busy = false, available = false, loading = false, connectionChecked = false;
+  let refreshVoiceSetup = () => {};
   const draft = $('assistant-prompt'), error = $('assistant-error');
   draft.value = saved.assistantDraft || '';
   draft.addEventListener('input',() => vscode.setState?.({...vscode.getState?.(),assistantDraft:draft.value}));
@@ -76,7 +77,12 @@
     field(general,'Keep model loaded',config.keep_loaded,v=>config.keep_loaded=v,'checkbox');
     const voice=group('Voice Input · independent from Assistant');
     field(voice,'Enable Voice Input',config.voice.enabled,v=>config.voice.enabled=v,'checkbox');
-    field(voice,'Speech model',config.voice.model_id,v=>config.voice.model_id=v,'text',[['whisper-tiny','Tiny · fastest'],['whisper-base','Base · balanced'],['whisper-small','Small · higher accuracy']]);
+    field(voice,'Speech model',config.voice.model_id,v=>{config.voice.model_id=v;refreshVoiceSetup();},'text',[['whisper-tiny','Tiny · fastest'],['whisper-base','Base · recommended'],['whisper-small','Small · higher accuracy']]);
+    const setup=element('div','');
+    voice.appendChild(setup);
+    const refreshSetup=voicePackageSetup(setup);
+    refreshVoiceSetup=()=>{if(voice.open) refreshSetup();};
+    voice.addEventListener('toggle',refreshVoiceSetup);
     field(voice,'Language (auto or language code)',config.voice.language,v=>config.voice.language=v);
     field(voice,'CPU threads',config.voice.threads,v=>config.voice.threads=v,'number');
     field(voice,'Dictation shortcut',config.voice.shortcut,v=>config.voice.shortcut=v);
@@ -92,6 +98,41 @@
     const packages=group('Local model packages');packages.appendChild(button('Load package catalogue',()=>loadPackages(packages)));
     const activity=group('Encrypted activity');for(const item of (snapshot.activity || []).slice(-30).reverse())activity.appendChild(element('p',item.action+' · '+item.status+' · '+new Date(item.at).toLocaleString(),'hint'));
   }
+  function voicePackageSetup(root) {
+    let revision=0, installing=false;
+    const status=element('p','','hint');
+    status.setAttribute('role','status');
+    root.appendChild(status);
+    async function refresh() {
+      const current=++revision;
+      root.replaceChildren(status);
+      status.textContent=installing?'Installing speech packages…':'Checking speech packages…';
+      if(installing) return;
+      try {
+        const catalogue=await rpc('assistant.artifacts');
+        if(current!==revision) return;
+        const model=catalogue.items.find(item=>item.id===config.voice.model_id);
+        const runtime=catalogue.items.find(item=>item.artifact_id===model?.runtime_id);
+        if(!model){status.textContent='The selected speech model is unavailable.';return;}
+        const installed=model.installed && runtime?.installed;
+        status.textContent=installed
+          ? model.name+' and its speech runtime are installed.'
+          : 'Dictation requires '+model.name+' and the whisper.cpp runtime. Install the selected model to set up both.';
+        if(installed) return;
+        const install=button('Install for dictation',async()=>{
+          installing=true;
+          root.replaceChildren(status);
+          status.textContent='Installing speech packages…';
+          try{await rpc('assistant.artifacts.install',{id:model.artifact_id});}
+          catch(e){fail(e);}
+          finally{installing=false;await refresh();}
+        },!catalogue.distribution_ready);
+        install.className='primary';
+        root.appendChild(install);
+      }catch(e){if(current===revision) status.textContent='Could not check speech packages. '+e.message;}
+    }
+    return refresh;
+  }
   async function loadPackages(root) {
     try {
       const catalogue=await rpc('assistant.artifacts');root.replaceChildren(element('summary','Local model packages'));root.open=true;
@@ -104,6 +145,7 @@
         if(item.installed)card.append(button('Verify',()=>run('verify')),button('Remove',()=>run('remove')));
         root.appendChild(card);
       }
+      refreshVoiceSetup();
     }catch(e){fail(e);}
   }
   function renderApprovals() {

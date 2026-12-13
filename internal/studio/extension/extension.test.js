@@ -780,6 +780,36 @@ test('Application Assistant webview shares config, escapes replies and keeps err
   h.eval("navigate('overview')");assert.equal(h.elements.get('assistant-page').hidden,true);
 });
 
+test('Studio Voice installs the selected model when another model is already installed', async () => {
+  const h=webviewHarness(true);
+  h.eval("status.connected=true; navigate('assistant')");
+  const reply=async(method,result)=>{
+    const request=h.posted.findLast(message=>message.method===method);
+    assert.ok(request,method);
+    h.send({type:'assistantReply',id:request.requestId,result});
+    await new Promise(resolve=>setImmediate(resolve));
+  };
+  await reply('assistant.available',true);
+  await reply('assistant.config',{voice:{enabled:true,model_id:'whisper-base'}});
+  await reply('assistant.snapshot',{messages:[]});
+  const preferences=h.elements.get('assistant-settings');
+  const voice=preferences.children.find(group=>group.children[0]?.textContent.startsWith('Voice Input'));
+  voice.open=true;
+  voice.fire('toggle');
+  const base={id:'whisper-base',name:'Whisper Base',artifact_id:'base',runtime_id:'runtime',installed:false};
+  const catalogue={distribution_ready:true,items:[base,{id:'whisper-small',installed:true},{artifact_id:'runtime',installed:true}]};
+  await reply('assistant.artifacts',catalogue);
+  assert.match(descendants(voice).find(node=>node.role==='status').textContent,/requires Whisper Base/);
+  descendants(voice).find(node=>node.textContent==='Install for dictation').fire('click');
+  assert.equal(h.posted.at(-1).method,'assistant.artifacts.install');
+  assert.equal(h.posted.at(-1).params.id,'base');
+  await reply('assistant.artifacts.install',{});
+  base.installed=true;
+  await reply('assistant.artifacts',catalogue);
+  assert.match(descendants(voice).find(node=>node.role==='status').textContent,/are installed/);
+  assert.equal(descendants(voice).some(node=>node.textContent==='Install for dictation'),false);
+});
+
 test('Application Assistant command has its own section',async()=>{
  const h=extensionHarness('linux');try{await h.commands.get('praimate.openAssistant')();assert.equal(h.provider().requestedPage,'assistant');}finally{h.close();}
 });
