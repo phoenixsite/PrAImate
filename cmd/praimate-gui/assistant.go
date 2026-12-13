@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"path/filepath"
 	"strings"
 	"time"
@@ -394,8 +395,11 @@ func (a *App) TranscribeVoice(encoded, contextJSON string) (voice.Result, error)
 		}
 	}
 	model, runtime, err := a.core.ManagedModelPaths(ctx, definition.ArtifactID)
+	if errors.Is(err, fs.ErrNotExist) {
+		return voice.Result{}, fmt.Errorf("Dictation needs %s and its speech runtime. Open Assistant & Voice → Voice and choose Install for dictation or Repair package.", definition.Name)
+	}
 	if err != nil {
-		return voice.Result{}, fmt.Errorf("install and verify the selected Whisper model/runtime first: %w", err)
+		return voice.Result{}, fmt.Errorf("Could not verify %s or its speech runtime. Open Assistant & Voice → Voice and choose Verify: %w", definition.Name, err)
 	}
 	vocabulary := []string{}
 	if len(contextJSON) < 4096 {
