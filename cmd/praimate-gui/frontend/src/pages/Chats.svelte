@@ -920,9 +920,9 @@
 {#if selected}
   <section class="chat-view" aria-label="Conversation">
   <div class="row chat-toolbar" style="margin-bottom: 12px">
-    <button class="btn" on:click={back}>← Chats</button>
-    <div class="grow">
-      <strong>{selected.Title}</strong>
+    <button class="btn chat-back" on:click={back}>← Chats</button>
+    <div class="grow chat-identity">
+      <strong class="chat-title" title={selected.Title}>{selected.Title}</strong>
       {#if selected.AgentID}<span class="pill">Agent: {agentName(selected)}</span>{/if}
       <span class="pill">{selected.CLIAgent}</span>
       {#if selected.Settings?.model}<span class="pill">{selected.Settings.model}</span>{/if}
@@ -935,11 +935,15 @@
         </span>
       {/if}
     </div>
-    <ChatTools cli={selected.CLIAgent} value={toolsLevel} on:change={event => setTools(event.detail)} />
-    <button class="btn" on:click={() => openConfig(selected)} title="Change the CLI / model / tools behind this chat">⚙ Edit</button>
-    <button class="btn danger" on:click={() => remove(selected)}>Delete</button>
-    <button class="btn sm" on:click={openFind} title="Find in chat (Ctrl/Cmd+F)">Find</button>
-    <ChatActivityToggle />
+    <div class="chat-tools">
+      <ChatTools cli={selected.CLIAgent} value={toolsLevel} on:change={event => setTools(event.detail)} />
+    </div>
+    <div class="chat-actions">
+      <button class="btn" on:click={() => openConfig(selected)} title="Change the CLI / model / tools behind this chat">⚙ Edit</button>
+      <button class="btn danger" on:click={() => remove(selected)}>Delete</button>
+      <button class="btn sm" on:click={openFind} title="Find in chat (Ctrl/Cmd+F)">Find</button>
+      <ChatActivityToggle />
+    </div>
   </div>
 
   {#if error}<div class="banner">{error}</div>{/if}
@@ -1216,6 +1220,7 @@
   .chat-view {
     display: flex;
     flex-direction: column;
+    container: chat-view / inline-size;
     width: 100%;
     margin-inline: auto;
   }
@@ -1227,6 +1232,15 @@
   .chat-toolbar { flex-wrap: wrap; flex-shrink: 0; }
   .chat-toolbar .grow { min-width: 0; overflow-wrap: anywhere; }
   .chat-toolbar .pill { white-space: normal; overflow-wrap: anywhere; }
+  .chat-tools, .chat-actions { display: contents; }
+  @container chat-view (max-width: 780px) {
+    .chat-toolbar { gap: 6px 9px; }
+    .chat-identity { order: -1; flex: 0 0 100%; }
+    .chat-title { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .chat-back { flex-shrink: 0; }
+    .chat-tools { display: block; flex: 1 1 180px; min-width: 0; }
+    .chat-actions { display: flex; flex: 0 0 100%; flex-wrap: wrap; align-items: center; gap: 6px; }
+  }
   .findbar { display: flex; flex-shrink: 0; align-items: center; gap: 6px; margin-bottom: 8px; }
   .findbar .field { flex: 1; min-width: 0; }
   .find-count { min-width: 64px; text-align: center; color: var(--text-dim, inherit); font-size: 12px; white-space: nowrap; }
