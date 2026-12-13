@@ -50,9 +50,15 @@ test('local LLM toggles do not present one default endpoint as the global route'
 test('editing a chat loads local LLM options without requiring New chat first', () => {
   assert.match(chats, /function ensureLocalOptions\(\)[\s\S]*api\.localLLMModels\(\)/)
   assert.match(chats, /function openConfig\(chat\)[\s\S]*ensureLocalOptions\(\)/)
-  assert.match(chats, /onMount\(async \(\) => \{[\s\S]*ensureLocalOptions\(\)[\s\S]*await load\(\)/)
+  assert.match(chats, /onMount\(async \(\) => \{[\s\S]*ensureLocalOptions\(\)[\s\S]*await loadChats\(\)/)
   assert.match(chats, /\{:else if localOpt\?\.configured\}[\s\S]*localRoutingUnavailableMessage\(cfg\.cli\)/)
   assert.match(chats, /async function cfgCliChanged\(\)[\s\S]*cfg\.localEndpoint && !supportsLocalRouting\(cfg\.cli\)[\s\S]*cfg\.localEndpoint = ''[\s\S]*cfg\.localModel = ''/)
+})
+
+test('returning to Chats keeps the list hidden while the conversation is restored', () => {
+  assert.match(chats, /let restoringChat = Boolean\(\$openChatId\)/)
+  assert.match(chats, /loadWorkspaceChats\(\)\s+await loadChats\(\)[\s\S]*if \(chat\) await open\(chat\)\s+\} finally \{\s+restoringChat = false/)
+  assert.match(chats, /\{#if selected\}\s+<section class="chat-view"[\s\S]*<\/section>\s+\{:else if restoringChat\}\s+<div[^>]*role="status"[^>]*>Opening conversation…<\/div>\s+\{:else\}\s+<div[^>]*>\s+<h1[^>]*>Chats<\/h1>/)
 })
 
 test('agent surface launch uses a modal and app-wide completion toast', () => {

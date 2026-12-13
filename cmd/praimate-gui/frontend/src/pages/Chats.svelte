@@ -27,6 +27,7 @@
   let error = ''
   let threadErrors = {}
   let selected = null
+  let restoringChat = Boolean($openChatId)
   let messages = []
   let draft = ''
   let sending = false
@@ -173,7 +174,11 @@
     }
   }
 
-  async function load() {
+  function load() {
+    return Promise.all([loadChats(), loadWorkspaceChats()])
+  }
+
+  async function loadChats() {
     try {
       const [loadedChats, loadedAgents] = await Promise.all([
         api.listChats(),
@@ -186,6 +191,9 @@
     } catch (e) {
       error = String(e)
     }
+  }
+
+  async function loadWorkspaceChats() {
     try {
       workspaceChats = (await api.listWorkspaceChats()) || []
     } catch {
@@ -759,12 +767,15 @@
     try { detachedChats = new Set(((await api.detachedWindows()) || []).filter(item => item.kind === 'chat').map(item => item.sessionId)) } catch {}
     if (disposed) return
     ensureLocalOptions()
-    await load()
-    // If Agents started a chat and routed us here, open it.
-    const id = $openChatId
-    if (!disposed && id) {
-      const c = chats.find((x) => x.ID === id)
-      if (c) await open(c)
+    loadWorkspaceChats()
+    await loadChats()
+    if (disposed) return
+    // Restore the previous conversation or open one requested by another page.
+    try {
+      const chat = chats.find((item) => item.ID === $openChatId)
+      if (chat) await open(chat)
+    } finally {
+      restoringChat = false
     }
   })
 
@@ -1057,6 +1068,8 @@
     {/if}
   </div>
   </section>
+{:else if restoringChat}
+  <div class="boot-screen" role="status">Opening conversation…</div>
 {:else}
   <div class="row" style="margin-bottom: 4px">
     <h1 class="grow" style="margin:0">Chats</h1>
